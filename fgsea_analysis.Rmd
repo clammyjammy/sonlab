@@ -6,7 +6,12 @@ date: "2026-07-01"
 
 Package Versions:
 UCell_2.16.0       tidyr_1.3.2        ggpubr_0.6.3       ggplot2_4.0.3      tibble_3.3.1       dplyr_1.2.1        msigdbr_26.1.0    
-fgsea_1.38.0       SeuratObject_4.1.3 Seurat_4.3.0    
+fgsea_1.38.0       SeuratObject_4.1.3 Seurat_4.3.0
+
+Description:
+Subsets by broad cell type (BCells, TNKCells, MyeloidCells), then runs fgsea using the
+list of new signatures, mostly from GO and KEGG. Output is a dotplot showing difference
+in pathway expression between ARTshort and ARTverylong (week 12 versus week 272).
 
 ```{r}
 library(SeuratObject)
