@@ -1,0 +1,215 @@
+---
+title: "Time on ART FGSEA Gene Scoring Pipeline"
+output: html_document
+date: "2026-07-01"
+---
+
+Package Versions:
+UCell_2.16.0       tidyr_1.3.2        ggpubr_0.6.3       ggplot2_4.0.3      tibble_3.3.1       dplyr_1.2.1        msigdbr_26.1.0    
+fgsea_1.38.0       SeuratObject_4.1.3 Seurat_4.3.0    
+
+```{r}
+library(SeuratObject)
+library(Seurat)
+library(msigdbr)
+library(dplyr)
+library(fgsea)
+library(ggplot2)
+
+ds_art <- readRDS("/mnt/research/s.nguyen/students/jlam/SIV_ART_revision_11june2026_SIVrevision_seuratObject.rds")
+
+# Pull all GOBP gene sets for human (or change to your species)
+gobp_raw <- msigdbr(species = "Homo sapiens", category = "C5", subcategory = "GO:BP")
+
+# Convert to a named list of gene vectors, keyed by gs_name
+gobp_filtered_list <- gobp_raw %>%
+  split(f = .$gs_name) %>%
+  lapply(function(x) x$gene_symbol)
+
+kegg_raw <- msigdbr(species = "Homo sapiens", category = "C2", subcategory = "CP:KEGG_LEGACY")
+
+# Convert to a named list of gene vectors, keyed by gs_name
+kegg_sets <- kegg_raw %>%
+  split(f = .$gs_name) %>%
+  lapply(function(x) x$gene_symbol)
+
+# NEW SIGNATURES
+
+signatures <- list(
+ # ── new signatures ──────────────────────────────  
+  Defense_Response_Virus  = gobp_filtered_list[["GOBP_DEFENSE_RESPONSE_TO_VIRUS"]],
+  Phagocytosis            = gobp_filtered_list[["GOBP_PHAGOCYTOSIS"]],
+  PRR_Signaling           = c("AIM2", "ALPK1", "BCL10", "CASP1", "CD14", "CGAS", "CLEC4E",
+                            "COLEC10", "COLEC11", "CTSS", "DDX58", "DHX58", "EHHADH",
+                            "FCN1", "FCN2", "FCN3", "FFAR2", "IFIH1", "INAVA", "IPO5",
+                            "IRAK1", "IRAK4", "IRF3", "LACC1", "LY96", "MAP3K7",
+                            "MAPKAPK2", "MAPKAPK3", "MAVS", "MBL2", "MEFV", "NAIP",
+                            "NLRC4", "NLRP1", "NLRP3", "NOD1", "NOD2", "PLCG2",
+                            "PYCARD", "RPS6KA3", "STING1", "TBK1", "TICAM1", "TIFA",
+                            "TLR1", "TLR10", "TLR2", "TLR3", "TLR4", "TLR5", "TLR6",
+                            "TLR7", "TLR8", "TLR9", "TRAF3", "TRAF6", "TRIM25"),
+  Treg_Differentiation    =  c("AMBRA1", "BCL6", "CD46", "CR1", "CTLA4", "DUSP10",
+                               "FANCA", "FOXO3", "FOXP3", "HLA-G", "IL4I1", "IRF1",
+                               "KAT2A", "KAT5", "LAG3", "LILRB2", "LILRB4", "MDK",
+                               "PSG4", "SOCS1", "SOX12", "TNFSF4", "VSIR"),
+  Pos_Reg_Phagocytosis    = gobp_filtered_list[["GOBP_POSITIVE_REGULATION_OF_PHAGOCYTOSIS"]],
+  Inflammatory_Response   = gobp_filtered_list[["GOBP_INFLAMMATORY_RESPONSE"]],
+  Pos_Reg_Chemokine       = gobp_filtered_list[["GOBP_POSITIVE_REGULATION_OF_CHEMOKINE_PRODUCTION"]],
+  Cell_Cycle_Regulation   = gobp_filtered_list[["GOBP_REGULATION_OF_CELL_CYCLE_PROCESS"]],
+  DNA_Replication         = gobp_filtered_list[["GOBP_DNA_TEMPLATED_DNA_REPLICATION"]],
+  Cytoplasmic_Translation = gobp_filtered_list[["GOBP_CYTOPLASMIC_TRANSLATION"]],
+  Neg_Reg_Viral_Process   = gobp_filtered_list[["GOBP_NEGATIVE_REGULATION_OF_VIRAL_PROCESS"]],
+  Complement_Coagulation  = kegg_sets$gene_symbol[kegg_sets$gs_name == "KEGG_COMPLEMENT_AND_COAGULATION_CASCADES"],
+  NK_Cytotoxicity         = kegg_sets$gene_symbol[kegg_sets$gs_name == "KEGG_NATURAL_KILLER_CELL_MEDIATED_CYTOTOXICITY"],
+  Antigen_Presentation    = kegg_sets$gene_symbol[kegg_sets$gs_name == "KEGG_ANTIGEN_PROCESSING_AND_PRESENTATION"],
+  NET_formation           = c("AKT1", "AKT2", "AKT3", "RAF1", "MAP2K1", "MAP2K2", "MAP3K7", "MAPK1", "MAPK3", "MAPK11", "MAPK12", "MAPK13", "MAPK14",
+                            "PIK3CA", "PIK3CB", "PIK3CD", "PIK3R1", "PIK3R2", "PIK3R3", "PRKCA", "PRKCB", "PRKCG", "SRC", "SYK", "MTOR",
+                            "PLCB1", "PLCB2", "PLCB3", "PLCB4", "PLCG1", "PLCG2", "CYBA", "CYBB", "NCF1", "NCF2", "NCF4", "RAC1", "RAC2",
+                            "NFKB1", "RELA", "ELANE", "MPO", "CTSG", "AZU1", "CAMP", "TLR2", "TLR4", "TLR7", "TLR8", "CLEC7A", "FCGR1A", "FCGR2A", 
+                            "FCGR3A", "FCGR3B", "ITGA2B", "ITGAL", "ITGAM", "ITGB2", "ITGB3", "C3", "C5", "C5AR1", "CR1", "CR1L", "CASP1", "CASP4", 
+                            "GSDMD", "PADI4", "RIPK3", "HDAC1", "HDAC2", "HDAC3", "HDAC4", "HDAC5", "HDAC6", "HDAC7", "HDAC8", "HDAC9", "HDAC10",
+                            "HDAC11", "HAT1", "H2AC1", "H2AC4", "H2AC6", "H2AC7", "H2AC8", "H2AC11", "H2AC12", "H2AC13", "H2AC14", "H2AC15",
+                            "H2AC16", "H2AC17", "H2AC18", "H2AC19", "H2AC20", "H2AC21", "H2AC25", "H2AX", "H2AZ1", "H2AZ2", "H2AJ", "H2AB1", "H2AB2", 
+                            "H2AB3", "MACROH2A1", "MACROH2A2", "H2BC1", "H2BC3", "H2BC4", "H2BC5", "H2BC6", "H2BC7", "H2BC8", "H2BC9", "H2BC10", "H2BC11",
+                            "H2BC12", "H2BC12L", "H2BC13", "H2BC14", "H2BC15", "H2BC17", "H2BC18", "H2BC21", "H2BC26", "H2BW1", "H2BW2", "H3C1", "H3C2", 
+                            "H3C3", "H3C4", "H3C6", "H3C7", "H3C8", "H3C10", "H3C11", "H3C12", "H3C13", "H3C14", "H3C15", "H3-3A", "H3-3B", "H3-4", "H3-5", "H3-7",
+                            "H3Y1", "H3Y2", "H4C1", "H4C2", "H4C3", "H4C4", "H4C5", "H4C6", "H4C7", "H4C8", "H4C9", "H4C11", "H4C12", "H4C13", "H4C14", "H4C15", "H4C16",
+                            "SELP", "SELPLG", "VDAC1", "VDAC2", "VDAC3", "SLC25A4", "SLC25A5", "SLC25A6", "SLC25A31", "AQP9", "PPIF", "HMGB1", "AGER", "ACTB", "ACTG1",
+                            "FGA", "FGB", "FGG", "VWF", "GP1BA", "FPR1", "FPR2", "FPR3", "SIGLEC9", "CLCN3", "CLCN4", "CLCN5", "ATG7")
+)
+   
+# ---- Run DEG + fgsea per cellType_broad ----
+
+cell_types <- c("BCells", "MyeloidCells", "TNKCells")
+
+
+fgsea_per_celltype <- list()
+
+for (ct in cell_types) {
+  
+  cat("\n==============================\n")
+  cat("Processing:", ct, "\n")
+  
+  # Subset to cell type
+  ds_sub <- subset(ds_art, subset = cellType_broad == ct & 
+                     timepoint %in% c("ARTshort", "ARTverylong"))
+  
+  Idents(ds_sub) <- "timepoint"
+  
+  # DEG
+  de <- tryCatch(
+    FindMarkers(
+      ds_sub,
+      ident.1         = "ARTshort",
+      ident.2         = "ARTverylong",
+      test.use        = "wilcox",
+      logfc.threshold = 0,
+      min.pct         = 0.1
+    ),
+    error = function(e) {
+      cat("DEG failed for", ct, ":", e$message, "\n")
+      return(NULL)
+    }
+  )
+  
+  if (is.null(de) || nrow(de) < 10) {
+    cat("Skipping", ct, "— too few DEGs\n")
+    next
+  }
+  
+  # Rank
+  de$p_val_adj_BH <- p.adjust(de$p_val, method = "BH")
+  de$rank_stat    <- de$avg_log2FC * log10(de$p_val_adj_BH + 1e-300)
+  
+  ranked <- setNames(de$rank_stat, rownames(de))
+  ranked <- sort(ranked, decreasing = TRUE)
+  ranked <- ranked[!duplicated(names(ranked))]
+  
+  cat("Genes ranked:", length(ranked), "\n")
+  
+  # fgsea
+  fg <- tryCatch(
+    fgseaMultilevel(
+      pathways    = signatures,
+      stats       = ranked,
+      minSize     = 15,
+      maxSize     = 5000,
+      nPermSimple = 30000
+    ),
+    error = function(e) {
+      cat("fgsea failed for", ct, ":", e$message, "\n")
+      return(NULL)
+    }
+  )
+  
+  if (is.null(fg)) next
+  
+  fg$cellType_broad <- ct
+  fgsea_per_celltype[[ct]] <- fg
+  cat("fgsea complete for", ct, "\n")
+}
+
+# Combine
+fgsea_combined <- bind_rows(fgsea_per_celltype) %>%
+  filter(!is.na(pval)) %>%
+  mutate(
+    pathway        = gsub("_", " ", pathway),
+    neg_log10_pval = -log10(pval + 1e-300),
+    direction      = ifelse(NES > 0, "ARTverylong (up)", "ARTshort (up)"),
+    significant    = pval < 0.05,
+    label          = case_when(
+      pval < 0.001 ~ "***",
+      pval < 0.01  ~ "**",
+      pval < 0.05  ~ "*",
+      TRUE         ~ ""
+    )
+  )
+
+# Order pathways by mean NES across cell types
+pathway_order <- fgsea_combined %>%
+  group_by(pathway) %>%
+  summarise(mean_NES = mean(NES, na.rm = TRUE), .groups = "drop") %>%
+  arrange(mean_NES) %>%
+  pull(pathway)
+
+fgsea_combined <- fgsea_combined %>%
+  mutate(
+    pathway        = factor(pathway, levels = pathway_order),
+    cellType_broad = factor(cellType_broad, levels = cell_types)
+  )
+
+# ---- Dot plot ----
+
+p_dot_ct <- ggplot(fgsea_combined, aes(x = cellType_broad, y = pathway,
+                                        color = NES, size = neg_log10_pval)) +
+  geom_point(alpha = 0.9) +
+  geom_text(aes(label = label), color = "black", size = 3, vjust = 0.5) +
+  scale_color_gradient2(
+    low      = "steelblue",
+    mid      = "white",
+    high     = "firebrick",
+    midpoint = 0,
+    name     = "NES"
+  ) +
+  scale_size_continuous(name = "-log10(pval)", range = c(2, 12)) +
+  labs(
+    title    = "GSEA per cell type: ARTshort vs ARTverylong",
+    subtitle = "Positive NES = higher in ARTverylong | Negative NES = higher in ARTshort",
+    x        = NULL,
+    y        = NULL
+  ) +
+  theme_bw(base_size = 11) +
+  theme(
+    axis.text.x      = element_text(angle = 45, hjust = 1, face = "bold"),
+    axis.text.y      = element_text(size = 9),
+    panel.grid.major = element_line(color = "grey90"),
+    panel.grid.minor = element_blank(),
+    legend.position  = "right",
+    plot.title       = element_text(face = "bold", size = 13)
+  )
+
+print(p_dot_ct)
+ggsave("fgsea_dotplot_per_celltype.pdf", plot = p_dot_ct, width = 8, height = 10)
+cat("Saved: fgsea_dotplot_per_celltype.pdf\n")
+```
+ 
